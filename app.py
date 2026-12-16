@@ -2272,6 +2272,7 @@ def main():
     if hasattr(Qt, "AA_UseHighDpiPixmaps"):
         QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
     app = QApplication(sys.argv)
+    import minhcell_unlock; minhcell_unlock.require("SuaPDF")  # khóa mã kích hoạt
     app.setApplicationName(APP_TITLE)
 
     def _excepthook(et, ev, tb):
