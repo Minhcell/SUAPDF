@@ -2132,7 +2132,7 @@ class MainWindow(QMainWindow):
         self.mode = m
         tips = {MODE_EDIT: "SỬA CHỮ: rê chuột lên dòng chữ (hiện khung xanh) rồi bấm để sửa.",
                 MODE_ADD: "THÊM CHỮ: bấm vào chỗ trống trên trang để gõ chữ mới (font/cỡ chữ theo thanh định dạng).",
-                MODE_ERASE: "TẨY: kéo chuột khoanh vùng → chọn 'Xoá chữ (giữ khung bảng)' hoặc 'Phủ trắng'."}
+                MODE_ERASE: "TẨY: kéo chuột khoanh vùng → chọn 'Xoá hẳn' (xoá luôn con dấu, chữ ký trên bản scan) hoặc 'Phủ trắng'."}
         self.status(tips[m])
 
     def editing_changed(self, on):
@@ -2187,8 +2187,8 @@ class MainWindow(QMainWindow):
 
     def erase_area(self, r, gpos):
         m = QMenu(self)
-        a1 = m.addAction("Xoá CHỮ trong vùng (giữ nguyên khung bảng, đường kẻ, chữ ký)")
-        a2 = m.addAction("Phủ trắng toàn bộ vùng (dùng cho file scan)")
+        a1 = m.addAction("Xoá HẲN nội dung trong vùng (chữ, con dấu, chữ ký trên bản scan – giữ khung bảng, đường kẻ)")
+        a2 = m.addAction("Phủ trắng toàn bộ vùng (chỉ che lên trên, nội dung cũ vẫn còn trong file)")
         m.addSeparator()
         m.addAction("Huỷ")
         a = m.exec_(gpos)
@@ -2244,7 +2244,8 @@ class MainWindow(QMainWindow):
             "Enter để xuống dòng, <b>Ctrl+Enter</b> hoặc bấm ra ngoài để ghi, Esc để huỷ. "
             "Xoá hết chữ trong ô rồi bấm ra ngoài = xoá dòng.<br>"
             "<b>2. Thêm chữ (F3):</b> bấm vào chỗ trống để gõ chữ mới.<br>"
-            "<b>3. Tẩy (F4):</b> kéo chuột khoanh vùng → xoá chữ (giữ khung bảng) hoặc phủ trắng.<br>"
+            "<b>3. Tẩy (F4):</b> kéo chuột khoanh vùng → <i>Xoá hẳn</i> (mất hẳn khỏi file: chữ, và cả con dấu, "
+            "chữ ký, vết bẩn trên bản scan – vẫn giữ khung bảng, đường kẻ) hoặc <i>Phủ trắng</i> (chỉ che lên trên).<br>"
             "<b>4. Font / cỡ chữ:</b> chọn trên thanh định dạng – mặc định Times New Roman. "
             "Đổi font/cỡ khi ô soạn đang mở sẽ áp dụng ngay cho dòng đó.<br>"
             "<b>5. Lưu (Ctrl+S):</b> chọn định dạng PDF, Word, ảnh hoặc TXT.<br><br>"

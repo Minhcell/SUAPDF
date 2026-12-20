@@ -16,7 +16,7 @@ Lần chạy đầu phần mềm đọc danh sách font của máy (vài giây),
 |---|---|---|
 | **Sửa chữ** | F2 | Rê chuột lên dòng chữ (hiện khung xanh) → bấm → gõ sửa như Word |
 | **Thêm chữ** | F3 | Bấm vào chỗ trống trên trang → gõ chữ mới |
-| **Tẩy** | F4 | Kéo chuột khoanh vùng → *Xoá chữ (giữ khung bảng, chữ ký)* hoặc *Phủ trắng* |
+| **Tẩy** | F4 | Kéo chuột khoanh vùng → *Xoá hẳn* (chữ, con dấu, chữ ký trên bản scan bị xoá mất khỏi file; giữ khung bảng, đường kẻ) hoặc *Phủ trắng* (chỉ che lên trên) |
 
 - Trong ô soạn: **Enter** = xuống dòng, **Ctrl+Enter** hoặc bấm ra ngoài = ghi, **Esc** = huỷ.
 - Xoá hết chữ trong ô rồi bấm ra ngoài = xoá dòng đó.

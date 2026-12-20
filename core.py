@@ -333,6 +333,110 @@ def apply_text_only_redactions(page):
         page.apply_redactions(images=REDACT_KW["images"])
 
 
+def erase_image_pixels(page, rect):
+    """Xoá hẳn phần ẢNH nằm trong vùng – dùng cho bản scan (con dấu, chữ ký, vết bẩn).
+
+    Ghi đè màu trắng thẳng vào dữ liệu ảnh của trang rồi nén lại ĐÚNG định dạng cũ
+    (JPEG vẫn là JPEG) nên file không bị phình to. Nội dung bị xoá mất hẳn khỏi file,
+    không phải chỉ phủ một hình chữ nhật lên trên.
+    Trả về True nếu có ảnh được sửa.
+    """
+    try:
+        import io
+        from PIL import Image
+    except ImportError:
+        return False
+    doc = page.parent
+    r = fitz.Rect(rect) * page.derotation_matrix
+    r.normalize()
+    if r.is_empty:
+        return False
+    try:
+        infos = page.get_image_info(xrefs=True)
+    except Exception:
+        return False
+
+    changed = False
+    for info in infos:
+        xref = int(info.get("xref") or 0)
+        if xref <= 0:
+            continue
+        bb = fitz.Rect(info.get("bbox"))
+        bb.normalize()
+        if bb.is_empty or (bb & r).is_empty:
+            continue
+        tr = fitz.Matrix(info.get("transform") or (1, 0, 0, 1, 0, 0))
+        if abs(tr.b) > 1e-3 or abs(tr.c) > 1e-3:
+            continue          # ảnh bị xoay nghiêng: không đụng tới cho an toàn
+
+        try:
+            raw = doc.extract_image(xref)
+            im = Image.open(io.BytesIO(raw["image"]))
+            im.load()
+        except Exception:
+            continue
+        ext = (raw.get("ext") or "png").lower()
+        W, H = im.size
+        if not W or not H:
+            continue
+
+        # vùng cần xoá -> toạ độ pixel trong ảnh
+        x0 = (max(r.x0, bb.x0) - bb.x0) / bb.width * W
+        x1 = (min(r.x1, bb.x1) - bb.x0) / bb.width * W
+        y0 = (max(r.y0, bb.y0) - bb.y0) / bb.height * H
+        y1 = (min(r.y1, bb.y1) - bb.y0) / bb.height * H
+        if tr.a < 0:
+            x0, x1 = W - x1, W - x0
+        if tr.d < 0:
+            y0, y1 = H - y1, H - y0
+        box = (max(0, int(x0)), max(0, int(y0)), min(W, int(x1 + 0.999)), min(H, int(y1 + 0.999)))
+        if box[2] <= box[0] or box[3] <= box[1]:
+            continue
+
+        # màu trắng đúng theo kiểu màu của ảnh
+        mode = im.mode
+        white = {"1": 1, "L": 255, "P": None, "RGB": (255, 255, 255), "RGBA": (255, 255, 255, 255),
+                 "CMYK": (0, 0, 0, 0)}.get(mode, None)
+        if white is None:
+            im = im.convert("RGB")
+            mode, white = "RGB", (255, 255, 255)
+        try:
+            im.paste(white, box)
+        except Exception:
+            continue
+
+        buf = io.BytesIO()
+        try:
+            if ext in ("jpg", "jpeg") and mode in ("L", "RGB", "CMYK"):
+                # nén lại đúng bảng lượng tử của ảnh gốc -> dung lượng gần như không đổi
+                kw = {"quality": 85, "optimize": True}
+                try:
+                    from PIL import JpegImagePlugin
+                    qt = getattr(im, "quantization", None)
+                    if qt:
+                        kw = {"qtables": qt, "subsampling": JpegImagePlugin.get_sampling(im)}
+                except Exception:
+                    pass
+                im.save(buf, format="JPEG", **kw)
+            else:
+                im.save(buf, format="PNG", optimize=True)
+        except Exception:
+            buf = io.BytesIO()
+            im.convert("RGB").save(buf, format="JPEG", quality=88)
+        try:
+            page.replace_image(xref, stream=buf.getvalue())
+            changed = True
+        except Exception:
+            continue
+
+    if changed:
+        try:
+            page.clean_contents()   # bỏ ảnh cũ còn sót lại -> file không to thêm
+        except Exception:
+            pass
+    return changed
+
+
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".gif", ".webp", ".jfif")
 OFFICE_EXT = (".doc", ".docx", ".docm", ".rtf", ".odt", ".xls", ".xlsx", ".xlsm", ".xlsb", ".ods")
 
@@ -972,11 +1076,16 @@ class PdfDocument:
         self._lines.pop(pno, None)
 
     def erase_text_in_rect(self, pno, rect):
-        """Xoá chữ trong vùng – giữ khung bảng, hình, chữ ký."""
+        """Xoá hẳn nội dung trong vùng – giữ khung bảng, đường kẻ.
+
+        Chữ bị xoá khỏi file; với bản scan thì con dấu / chữ ký / vết bẩn nằm trong
+        vùng cũng bị xoá hẳn khỏi dữ liệu ảnh (không phải chỉ phủ trắng lên trên).
+        """
         self.snapshot()
         page = self.doc[pno]
         page.add_redact_annot(fitz.Rect(rect) * page.derotation_matrix, fill=False)
         apply_text_only_redactions(page)
+        erase_image_pixels(page, rect)
         self._lines.pop(pno, None)
 
     def whiteout_rect(self, pno, rect, color=(1, 1, 1)):

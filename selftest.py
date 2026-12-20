@@ -674,6 +674,46 @@ def run(out_dir):
 
     step("Cong thuc: chi so tren/duoi that, phan so la anh dung cho", math_check)
 
+    def erase_stamp_on_scan():
+        """Tay (F4) -> 'Xoa han' phai xoa duoc con dau tren ban scan, file khong phinh to."""
+        from PIL import Image, ImageDraw
+        W, H = 1240, 1754
+        im = Image.new("RGB", (W, H), (242, 242, 240))
+        dr = ImageDraw.Draw(im)
+        for i in range(25):
+            dr.text((150, 200 + i * 40), "Noi dung van ban scan dong %d" % i, fill=(25, 25, 25))
+
+        dr.ellipse((750, 1200, 1100, 1550), outline=(190, 0, 0), width=10)
+        dr.text((860, 1360), "CON DAU", fill=(190, 0, 0))
+        jpg = out("scan_dau.jpg")
+        im.save(jpg, quality=80)
+        d = fitz.open()
+        p = d.new_page(width=595, height=842)
+        p.insert_image(p.rect, filename=jpg)
+        src2 = out("scan_dau.pdf")
+        d.save(src2)
+        size0 = os.path.getsize(src2)
+
+        stamp = fitz.Rect(750 / W * 595 - 4, 1200 / H * 842 - 4, 1100 / W * 595 + 4, 1550 / H * 842 + 4)
+        doc2 = core.PdfDocument(src2)
+        doc2.erase_text_in_rect(0, tuple(stamp))
+        dst2 = out("scan_dau_daxoa.pdf")
+        with open(dst2, "wb") as f:
+            f.write(doc2.final_bytes())
+
+        pg2 = fitz.open(dst2)[0]
+        pm = pg2.get_pixmap(clip=stamp, dpi=150)
+        darkest = min(pm.samples) if pm.samples else 255
+        assert darkest >= 225, "con dau van con tren ban scan (pixel dam nhat %d)" % darkest
+        pm2 = pg2.get_pixmap(clip=fitz.Rect(60, 80, 540, 500), dpi=150)
+        assert min(pm2.samples) < 120, "chu ngoai vung bi mat"
+        size1 = os.path.getsize(dst2)
+        assert size1 < size0 * 1.6, "file phinh to sau khi xoa (%d -> %d)" % (size0, size1)
+        log("    xoa con dau tren scan: %d KB -> %d KB, pixel dam nhat trong vung %d"
+            % (size0 // 1024, size1 // 1024, darkest))
+
+    step("Tay vung: xoa han con dau / chu ky tren ban scan", erase_stamp_on_scan)
+
     for f in ("kq.pdf", "kq_bocuc.docx", "kq.xlsx", "kq_anh.docx", "kq_lienmach.docx", "kq.png", "kq.jpg", "kq.txt"):
         p = out(f)
         log("    %s: %s" % (f, ("%d bytes" % os.path.getsize(p)) if os.path.exists(p) else "KHONG CO"))
