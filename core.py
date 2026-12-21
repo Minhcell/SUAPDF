@@ -1088,6 +1088,38 @@ class PdfDocument:
         erase_image_pixels(page, rect)
         self._lines.pop(pno, None)
 
+    def erase_all_in_rect(self, pno, rect, color=(1, 1, 1)):
+        """Xoá sạch TOÀN BỘ vùng đã chọn: chữ, hình ảnh, con dấu, chữ ký, đường kẻ, khung bảng.
+
+        Vùng chọn trở thành trống trơn. Những gì nằm gọn trong vùng bị xoá mất hẳn khỏi file;
+        riêng đường kẻ / hình vẽ chạy xuyên qua vùng (kẻ bảng dài, khung viền trang) thì chỉ
+        cắt được phần nhìn thấy nên phần trong vùng được phủ màu nền, phần ngoài vùng giữ nguyên.
+        """
+        self.snapshot()
+        page = self.doc[pno]
+        r = fitz.Rect(rect) * page.derotation_matrix
+        page.add_redact_annot(r, fill=False)
+        try:
+            page.apply_redactions(images=getattr(fitz, "PDF_REDACT_IMAGE_NONE", 0),
+                                  graphics=getattr(fitz, "PDF_REDACT_LINE_ART_REMOVE_IF_COVERED", 1),
+                                  text=getattr(fitz, "PDF_REDACT_TEXT_REMOVE", 0))
+        except TypeError:      # PyMuPDF cũ
+            page.apply_redactions()
+        erase_image_pixels(page, rect)
+        def _cham(d):
+            # đường kẻ ngang/dọc có bề dày 0 -> phép giao của PyMuPDF báo rỗng, phải tự so toạ độ
+            q = fitz.Rect(d["rect"])
+            q.normalize()
+            return q.x1 >= r.x0 and q.x0 <= r.x1 and q.y1 >= r.y0 and q.y0 <= r.y1
+
+        try:
+            left = [d for d in page.get_drawings() if _cham(d)]
+        except Exception:
+            left = [1]
+        if left:
+            page.draw_rect(r, color=None, fill=color, overlay=True, width=0)
+        self._lines.pop(pno, None)
+
     def whiteout_rect(self, pno, rect, color=(1, 1, 1)):
         """Phủ màu trắng toàn bộ vùng (dùng cho PDF scan)."""
         self.snapshot()

@@ -714,6 +714,40 @@ def run(out_dir):
 
     step("Tay vung: xoa han con dau / chu ky tren ban scan", erase_stamp_on_scan)
 
+    def erase_whole_area():
+        """Tay (F4) -> 'XOA VUNG DA CHON' phai lam trong tron ca vung: chu, hinh, duong ke."""
+        d = fitz.open()
+        p = d.new_page()
+        p.insert_text((80, 150), "Noi dung trong vung can xoa", fontname="F0", fontfile=path, fontsize=12)
+        p.insert_text((80, 400), "Noi dung ngoai vung phai con", fontname="F0", fontfile=path, fontsize=12)
+        p.draw_rect(fitz.Rect(90, 160, 300, 220), color=(0, 0, 0), width=1.2)      # khung nam gon trong vung
+        p.draw_line(fitz.Point(0, 250), fitz.Point(595, 250), color=(0, 0, 1), width=1.5)  # ke chay xuyen trang
+        src3 = out("xoa_vung.pdf")
+        d.save(src3)
+
+        area = (70, 130, 320, 350)
+        doc3 = core.PdfDocument(src3)
+        doc3.erase_all_in_rect(0, area)
+        dst3 = out("xoa_vung_kq.pdf")
+        with open(dst3, "wb") as f:
+            f.write(doc3.final_bytes())
+
+        pg3 = fitz.open(dst3)[0]
+        inner = fitz.Rect(area[0] + 1, area[1] + 1, area[2] - 1, area[3] - 1)
+        pm = pg3.get_pixmap(clip=inner, dpi=150)
+        assert min(pm.samples) >= 250, "vung chon chua trong tron (pixel dam nhat %d)" % min(pm.samples)
+        txt = pg3.get_text()
+        assert "trong vung can xoa" not in txt, "chu trong vung chua bi xoa khoi file"
+        assert "ngoai vung phai con" in txt, "chu ngoai vung bi mat"
+        pm2 = pg3.get_pixmap(clip=fitz.Rect(400, 244, 560, 257), dpi=150)
+        assert min(pm2.samples) < 200, "duong ke phan ngoai vung bi mat theo"
+        for dr in pg3.get_drawings():
+            q = fitz.Rect(dr["rect"])
+            assert not (q.x0 >= 85 and q.x1 <= 305 and q.y1 <= 225), "khung nam gon trong vung van con trong file"
+        log("    xoa ca vung: vung trong tron, chu & duong ke ngoai vung con nguyen")
+
+    step("Tay vung: xoa sach toan bo vung da chon", erase_whole_area)
+
     for f in ("kq.pdf", "kq_bocuc.docx", "kq.xlsx", "kq_anh.docx", "kq_lienmach.docx", "kq.png", "kq.jpg", "kq.txt"):
         p = out(f)
         log("    %s: %s" % (f, ("%d bytes" % os.path.getsize(p)) if os.path.exists(p) else "KHONG CO"))
