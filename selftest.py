@@ -736,9 +736,12 @@ def run(out_dir):
         inner = fitz.Rect(area[0] + 1, area[1] + 1, area[2] - 1, area[3] - 1)
         pm = pg3.get_pixmap(clip=inner, dpi=150)
         assert min(pm.samples) >= 250, "vung chon chua trong tron (pixel dam nhat %d)" % min(pm.samples)
-        txt = pg3.get_text()
-        assert "trong vung can xoa" not in txt, "chu trong vung chua bi xoa khoi file"
-        assert "ngoai vung phai con" in txt, "chu ngoai vung bi mat"
+        # bo khoang trang khi so sanh: moi may trich xuat chu co the tach tu khac nhau
+        txt = "".join(pg3.get_text().split()).lower()
+        assert "trongvungcanxoa" not in txt, "chu trong vung chua bi xoa khoi file"
+        assert "ngoaivungphaicon" in txt, "chu ngoai vung bi mat (doc ra: %r)" % txt[:120]
+        pm3 = pg3.get_pixmap(clip=fitz.Rect(60, 380, 540, 420), dpi=150)
+        assert min(pm3.samples) < 120, "chu ngoai vung khong con hien tren trang"
         pm2 = pg3.get_pixmap(clip=fitz.Rect(400, 244, 560, 257), dpi=150)
         assert min(pm2.samples) < 200, "duong ke phan ngoai vung bi mat theo"
         for dr in pg3.get_drawings():
